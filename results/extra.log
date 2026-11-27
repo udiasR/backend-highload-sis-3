@@ -1,0 +1,8 @@
+[10:00:54] done e1b_indexes_repeat: tps = 16392.042208 (without initial connection time)
+[10:02:04] done e2b_partitioned_repeat: tps = 15287.015163 (without initial connection time)
+[10:02:45] done e3b_200c_direct: tps = 8432.062045 (without initial connection time)
+[10:03:38] done e4b_200c_pgbouncer: tps = 12648.470856 (without initial connection time)
+trial 1 item=424241 user=777777771 | baseline: rows_for_pair=16 like_count_shown=18 | tuned: rows_for_pair=1 true_likes=3 counter_delta_check(counter=3)
+trial 2 item=424242 user=777777772 | baseline: rows_for_pair=16 like_count_shown=20 | tuned: rows_for_pair=1 true_likes=5 counter_delta_check(counter=5)
+trial 3 item=424243 user=777777773 | baseline: rows_for_pair=16 like_count_shown=21 | tuned: rows_for_pair=1 true_likes=6 counter_delta_check(counter=6)
+EXTRA COMPLETE

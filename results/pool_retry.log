@@ -1,0 +1,3 @@
+[09:53:22] done e4_200c_pgbouncer: tps = 12684.246844 (without initial connection time) wal_bytes=143305488
+[09:54:33] done e6_connect_pgbouncer: tps = 4045.745498 (including reconnection times) wal_bytes=69124904
+POOL RETRY COMPLETE

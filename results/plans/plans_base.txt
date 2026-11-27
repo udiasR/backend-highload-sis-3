@@ -1,0 +1,94 @@
+
+##### BASE | GET /items/{id}/counts (hot item 7)
+                                             QUERY PLAN                                             
+----------------------------------------------------------------------------------------------------
+ Result (actual time=221.343..225.664 rows=1 loops=1)
+   Buffers: shared hit=45981
+   InitPlan 1 (returns $1)
+     ->  Finalize Aggregate (actual time=155.651..155.715 rows=1 loops=1)
+           Buffers: shared hit=28333
+           ->  Gather (actual time=151.895..155.704 rows=3 loops=1)
+                 Workers Planned: 2
+                 Workers Launched: 2
+                 Buffers: shared hit=28333
+                 ->  Partial Aggregate (actual time=146.414..146.415 rows=1 loops=3)
+                       Buffers: shared hit=28333
+                       ->  Parallel Seq Scan on likes (actual time=0.186..146.264 rows=704 loops=3)
+                             Filter: (status AND (item_id = 7))
+                             Rows Removed by Filter: 1132585
+                             Buffers: shared hit=28333
+   InitPlan 2 (returns $3)
+     ->  Finalize Aggregate (actual time=65.686..69.941 rows=1 loops=1)
+           Buffers: shared hit=17648
+           ->  Gather (actual time=65.552..69.932 rows=3 loops=1)
+                 Workers Planned: 2
+                 Workers Launched: 2
+                 Buffers: shared hit=17648
+                 ->  Partial Aggregate (actual time=62.059..62.060 rows=1 loops=3)
+                       Buffers: shared hit=17648
+                       ->  Parallel Seq Scan on views (actual time=0.079..62.009 rows=228 loops=3)
+                             Filter: (item_id = 7)
+                             Rows Removed by Filter: 799777
+                             Buffers: shared hit=17648
+ Planning:
+   Buffers: shared hit=52
+ Planning Time: 0.212 ms
+ Execution Time: 225.762 ms
+(32 rows)
+
+
+##### BASE | PUT /items/{id}/like (new pair) - NOT EXISTS probe
+                                   QUERY PLAN                                    
+---------------------------------------------------------------------------------
+ Insert on likes (actual time=160.430..160.431 rows=0 loops=1)
+   Buffers: shared hit=28353
+   InitPlan 1 (returns $0)
+     ->  Seq Scan on likes likes_1 (actual time=160.256..160.257 rows=0 loops=1)
+           Filter: ((item_id = 7) AND (user_id = 1999999991))
+           Rows Removed by Filter: 3399868
+           Buffers: shared hit=28333
+   ->  Result (actual time=160.347..160.347 rows=1 loops=1)
+         One-Time Filter: (NOT $0)
+         Buffers: shared hit=28346
+ Planning:
+   Buffers: shared hit=9
+ Planning Time: 0.136 ms
+ Execution Time: 160.450 ms
+(14 rows)
+
+
+##### BASE | DELETE /items/{id}/like (existing pair)
+                             QUERY PLAN                              
+---------------------------------------------------------------------
+ Update on likes (actual time=197.252..197.253 rows=0 loops=1)
+   Buffers: shared hit=28342
+   ->  Seq Scan on likes (actual time=4.842..197.186 rows=1 loops=1)
+         Filter: (status AND (item_id = 501) AND (user_id = 2357))
+         Rows Removed by Filter: 3399867
+         Buffers: shared hit=28333
+ Planning:
+   Buffers: shared hit=3
+ Planning Time: 0.079 ms
+ Execution Time: 197.304 ms
+(10 rows)
+
+
+##### BASE | POST /items/{id}/views (new viewer)
+                                                  QUERY PLAN                                                   
+---------------------------------------------------------------------------------------------------------------
+ Insert on views (actual time=127.128..127.130 rows=0 loops=1)
+   Buffers: shared hit=17667
+   InitPlan 1 (returns $0)
+     ->  Seq Scan on views views_1 (actual time=126.984..126.985 rows=0 loops=1)
+           Filter: ((item_id = 7) AND (user_id = 1999999991) AND (viewed_at > (now() - '24:00:00'::interval)))
+           Rows Removed by Filter: 2400015
+           Buffers: shared hit=17648
+   ->  Result (actual time=127.061..127.062 rows=1 loops=1)
+         One-Time Filter: (NOT $0)
+         Buffers: shared hit=17660
+ Planning:
+   Buffers: shared hit=14
+ Planning Time: 0.133 ms
+ Execution Time: 127.146 ms
+(14 rows)
+

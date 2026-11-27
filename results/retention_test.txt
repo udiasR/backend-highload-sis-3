@@ -1,0 +1,38 @@
+=== t1 (unpartitioned): load 800k rows for window day = today-2
+Time: 1854.409 ms (00:01.854)
+Time: 0.424 ms
+--- DELETE FROM t1.view_dedup WHERE window_day = today-2
+Time: 528.153 ms
+ wal_written_by_delete | size_after_delete_before_vacuum 
+-----------------------+---------------------------------
+ 43 MB                 | 210 MB
+(1 row)
+
+Time: 1.517 ms
+--- VACUUM t1.view_dedup (needed to reclaim the dead rows)
+Time: 210.750 ms
+ size_after_vacuum_space_kept_not_returned 
+-------------------------------------------
+ 170 MB
+(1 row)
+
+Time: 0.323 ms
+=== t2 (range-partitioned by day): load the same 800k rows into the today-2 partition
+Time: 1438.010 ms (00:01.438)
+Time: 7.762 ms
+ partition_size 
+----------------
+ 71 MB
+(1 row)
+
+Time: 0.271 ms
+Time: 0.120 ms
+--- DROP TABLE <expired partition>
+Time: 15.600 ms
+ wal_written_by_drop 
+---------------------
+ 13 kB
+(1 row)
+
+Time: 0.237 ms
+Time: 6.975 ms

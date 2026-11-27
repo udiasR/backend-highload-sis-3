@@ -1,0 +1,43 @@
+pgbench (16.15 (Ubuntu 16.15-0ubuntu0.24.04.1))
+transaction type: multiple scripts
+scaling factor: 1
+query mode: simple
+number of clients: 8
+number of threads: 1
+maximum number of tries: 1
+duration: 70 s
+number of transactions actually processed: 206190
+number of failed transactions: 0 (0.000%)
+latency average = 2.716 ms
+initial connection time = 29.535 ms
+tps = 2945.797960 (without initial connection time)
+SQL script 1: bench/t2/like.sql
+ - weight: 3 (targets 10.0% of total)
+ - 20589 transactions (10.0% of total, tps = 294.151192)
+ - number of failed transactions: 0 (0.000%)
+ - latency average = 2.972 ms
+ - latency stddev = 1.587 ms
+ - statement latencies in milliseconds and failures:
+         0.001           0  \set i random_zipfian(1, :items, 1.1)
+         0.001           0  \set u random(1, :users)
+         2.970           0  WITH ch AS (
+SQL script 2: bench/t2/unlike.sql
+ - weight: 1 (targets 3.3% of total)
+ - 6914 transactions (3.4% of total, tps = 98.779025)
+ - number of failed transactions: 0 (0.000%)
+ - latency average = 0.971 ms
+ - latency stddev = 0.688 ms
+ - statement latencies in milliseconds and failures:
+         0.002           0  \set i random_zipfian(1, :items, 1.1)
+         0.001           0  \set u random(1, :users)
+         0.968           0  WITH ch AS (
+SQL script 3: bench/t2/view.sql
+ - weight: 26 (targets 86.7% of total)
+ - 178687 transactions (86.7% of total, tps = 2552.867744)
+ - number of failed transactions: 0 (0.000%)
+ - latency average = 2.666 ms
+ - latency stddev = 1.556 ms
+ - statement latencies in milliseconds and failures:
+         0.001           0  \set i random_zipfian(1, :items, 1.1)
+         0.000           0  \set u random(1, :users)
+         2.664           0  WITH ch AS (

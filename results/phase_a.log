@@ -1,0 +1,16 @@
+dup_like_pairs_before|0
+[09:44:32] done e0_baseline: tps = 7.027468 (without initial connection time) wal_bytes=63960
+dup_like_pairs_after|0
+[09:45:45] done e1_indexes: tps = 15376.990305 (without initial connection time) wal_bytes=162732160
+--- counter consistency check for t1
+likes_counter_mismatch_rows|0
+views_counter_delta|278978|dedup_rows_delta|278978
+[09:46:57] done e2_partitioned: tps = 15608.422097 (without initial connection time) wal_bytes=164797344
+[09:48:08] done e3_200c_direct: tps = 7932.464848 (without initial connection time) wal_bytes=100045856
+[09:48:10] done e4_200c_pgbouncer:  wal_bytes=0
+[09:49:21] done e5_connect_direct: tps = 365.346347 (including reconnection times) wal_bytes=19279808
+[09:49:21] done e6_connect_pgbouncer:  wal_bytes=0
+--- counter consistency check for t2
+likes_counter_mismatch_rows|0
+views_counter_delta|434469|dedup_rows_delta|434469
+PHASE A COMPLETE

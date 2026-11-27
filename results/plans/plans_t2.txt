@@ -1,0 +1,98 @@
+
+#####  t2  | GET /items/{id}/counts (hot item 7)
+                                           QUERY PLAN                                           
+------------------------------------------------------------------------------------------------
+ Index Scan using item_counters_pkey on item_counters (actual time=0.042..0.043 rows=1 loops=1)
+   Index Cond: (item_id = 7)
+   Buffers: shared hit=4
+ Planning:
+   Buffers: shared hit=30
+ Planning Time: 0.076 ms
+ Execution Time: 0.051 ms
+(7 rows)
+
+
+#####  t2  | PUT /items/{id}/like (new pair) - upsert + counter bump
+                                                  QUERY PLAN                                                  
+--------------------------------------------------------------------------------------------------------------
+ Update on item_counters c (actual time=0.181..0.182 rows=0 loops=1)
+   Buffers: shared hit=74
+   CTE ch
+     ->  Insert on likes l (actual time=0.158..0.158 rows=1 loops=1)
+           Conflict Resolution: UPDATE
+           Conflict Arbiter Indexes: likes_pkey
+           Conflict Filter: (NOT l.status)
+           Tuples Inserted: 1
+           Conflicting Tuples: 0
+           Buffers: shared hit=68
+           ->  Result (actual time=0.001..0.001 rows=1 loops=1)
+   InitPlan 2 (returns $2)
+     ->  CTE Scan on ch (actual time=0.159..0.159 rows=1 loops=1)
+           Buffers: shared hit=68
+   ->  Result (actual time=0.166..0.166 rows=1 loops=1)
+         One-Time Filter: $2
+         Buffers: shared hit=72
+         ->  Index Scan using item_counters_pkey on item_counters c (actual time=0.004..0.005 rows=1 loops=1)
+               Index Cond: (item_id = 7)
+               Buffers: shared hit=4
+ Planning:
+   Buffers: shared hit=19
+ Planning Time: 0.092 ms
+ Execution Time: 0.365 ms
+(24 rows)
+
+
+#####  t2  | DELETE /items/{id}/like (existing pair)
+                                                  QUERY PLAN                                                  
+--------------------------------------------------------------------------------------------------------------
+ Update on item_counters c (actual time=0.110..0.110 rows=0 loops=1)
+   Buffers: shared hit=26
+   CTE ch
+     ->  Update on likes (actual time=0.087..0.088 rows=1 loops=1)
+           Update on likes_p0 likes_1
+           Buffers: shared hit=22
+           ->  Index Scan using likes_p0_pkey on likes_p0 likes_1 (actual time=0.024..0.025 rows=1 loops=1)
+                 Index Cond: ((item_id = 501) AND (user_id = 2357))
+                 Filter: status
+                 Buffers: shared hit=6
+   InitPlan 2 (returns $2)
+     ->  CTE Scan on ch (actual time=0.088..0.088 rows=1 loops=1)
+           Buffers: shared hit=20
+   ->  Result (actual time=0.103..0.104 rows=1 loops=1)
+         One-Time Filter: $2
+         Buffers: shared hit=24
+         ->  Index Scan using item_counters_pkey on item_counters c (actual time=0.014..0.014 rows=1 loops=1)
+               Index Cond: (item_id = 501)
+               Buffers: shared hit=4
+ Planning:
+   Buffers: shared hit=44
+ Planning Time: 0.185 ms
+ Execution Time: 0.140 ms
+(23 rows)
+
+
+#####  t2  | POST /items/{id}/views (new viewer)
+                                                  QUERY PLAN                                                  
+--------------------------------------------------------------------------------------------------------------
+ Update on item_counters c (actual time=0.199..0.200 rows=0 loops=1)
+   Buffers: shared hit=53
+   CTE ch
+     ->  Insert on view_dedup (actual time=0.169..0.169 rows=1 loops=1)
+           Conflict Resolution: NOTHING
+           Tuples Inserted: 1
+           Conflicting Tuples: 0
+           Buffers: shared hit=47
+           ->  Result (actual time=0.004..0.004 rows=1 loops=1)
+   InitPlan 2 (returns $2)
+     ->  CTE Scan on ch (actual time=0.171..0.171 rows=1 loops=1)
+           Buffers: shared hit=47
+   ->  Result (actual time=0.188..0.189 rows=1 loops=1)
+         One-Time Filter: $2
+         Buffers: shared hit=51
+         ->  Index Scan using item_counters_pkey on item_counters c (actual time=0.015..0.016 rows=1 loops=1)
+               Index Cond: (item_id = 7)
+               Buffers: shared hit=4
+ Planning Time: 0.085 ms
+ Execution Time: 0.324 ms
+(20 rows)
+

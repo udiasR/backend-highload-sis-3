@@ -1,0 +1,3 @@
+trial 1 item=424241 user=777777771 | baseline: rows_for_pair=16 like_count_shown=18 | tuned: rows_for_pair=1 true_likes=3 counter_delta_check(counter=3)
+trial 2 item=424242 user=777777772 | baseline: rows_for_pair=16 like_count_shown=20 | tuned: rows_for_pair=1 true_likes=5 counter_delta_check(counter=5)
+trial 3 item=424243 user=777777773 | baseline: rows_for_pair=16 like_count_shown=21 | tuned: rows_for_pair=1 true_likes=6 counter_delta_check(counter=6)

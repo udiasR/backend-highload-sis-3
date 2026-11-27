@@ -1,0 +1,3 @@
+--- counter consistency check for t1
+likes_counter_mismatch_rows|0
+views_counter_delta|278978|dedup_rows_delta|278978

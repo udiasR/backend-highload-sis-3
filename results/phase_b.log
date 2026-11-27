@@ -1,0 +1,9 @@
+waiting for server to start.... done
+server started
+replica_in_recovery|t
+[09:56:27] r0 control done
+[09:57:49] r1 replica done
+--- primary vs replica checksum
+primary|3185613|3485915
+replica|3185613|3485915
+PHASE B COMPLETE

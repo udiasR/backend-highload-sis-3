@@ -1,0 +1,52 @@
+pgbench (16.15 (Ubuntu 16.15-0ubuntu0.24.04.1))
+transaction type: multiple scripts
+scaling factor: 1
+query mode: simple
+number of clients: 32
+number of threads: 2
+maximum number of tries: 1
+duration: 70 s
+number of transactions actually processed: 25579
+number of failed transactions: 0 (0.000%)
+latency average = 87.588 ms
+average connection time = 5.442 ms
+tps = 365.346347 (including reconnection times)
+SQL script 1: bench/t2/get.sql
+ - weight: 70 (targets 70.0% of total)
+ - 17879 transactions (69.9% of total, tps = 255.366798)
+ - number of failed transactions: 0 (0.000%)
+ - latency average = 37.948 ms
+ - latency stddev = 23.003 ms
+ - statement latencies in milliseconds and failures:
+         0.004           0  \set i random_zipfian(1, :items, 1.1)
+        37.944           0  SELECT likes, views FROM t2.item_counters WHERE item_id = :i;
+SQL script 2: bench/t2/like.sql
+ - weight: 3 (targets 3.0% of total)
+ - 744 transactions (2.9% of total, tps = 10.626595)
+ - number of failed transactions: 0 (0.000%)
+ - latency average = 40.138 ms
+ - latency stddev = 23.273 ms
+ - statement latencies in milliseconds and failures:
+         0.004           0  \set i random_zipfian(1, :items, 1.1)
+         0.001           0  \set u random(1, :users)
+        40.133           0  WITH ch AS (
+SQL script 3: bench/t2/unlike.sql
+ - weight: 1 (targets 1.0% of total)
+ - 250 transactions (1.0% of total, tps = 3.570765)
+ - number of failed transactions: 0 (0.000%)
+ - latency average = 39.687 ms
+ - latency stddev = 23.480 ms
+ - statement latencies in milliseconds and failures:
+         0.004           0  \set i random_zipfian(1, :items, 1.1)
+         0.001           0  \set u random(1, :users)
+        39.682           0  WITH ch AS (
+SQL script 4: bench/t2/view.sql
+ - weight: 26 (targets 26.0% of total)
+ - 6706 transactions (26.2% of total, tps = 95.782189)
+ - number of failed transactions: 0 (0.000%)
+ - latency average = 41.033 ms
+ - latency stddev = 23.375 ms
+ - statement latencies in milliseconds and failures:
+         0.004           0  \set i random_zipfian(1, :items, 1.1)
+         0.001           0  \set u random(1, :users)
+        41.028           0  WITH ch AS (
