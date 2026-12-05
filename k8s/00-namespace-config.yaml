@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: Namespace
+metadata: {name: sis4}
+---
+apiVersion: v1
+kind: Secret
+metadata: {name: db-secret, namespace: sis4}
+stringData:                      # demo credentials only
+  POSTGRES_USER: app
+  POSTGRES_PASSWORD: app
+  POSTGRES_DB: app
+  DATABASE_URL: postgresql://app:app@pgbouncer:6432/app   # the app always goes through PgBouncer (SIS #3, gain 3)
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: app-config, namespace: sis4}
+data:
+  REDIS_URL: redis://redis:6379/0
+  KAFKA_BOOTSTRAP: kafka:9092
+  CACHE_ENABLED: "true"
+  ASYNC_WRITES: "true"
+  CACHE_TTL_MS: "1000"
+  CACHE_JITTER_MS: "300"
+  MAX_ITEM_ID: "100000"
+  DB_POOL_MAX: "10"
+  BATCH_WINDOW_MS: "200"

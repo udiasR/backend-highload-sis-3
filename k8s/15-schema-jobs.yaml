@@ -1,0 +1,39 @@
+# Needs: kubectl -n sis4 create configmap schema-sql --from-file=sql/10_service_schema.sql
+apiVersion: batch/v1
+kind: Job
+metadata: {name: schema-init, namespace: sis4}
+spec:
+  backoffLimit: 6
+  template:
+    spec:
+      restartPolicy: OnFailure
+      enableServiceLinks: false
+      containers:
+        - name: psql
+          image: postgres:16
+          envFrom: [{secretRef: {name: db-secret}}]
+          command: ["sh", "-c"]
+          args:
+            - until pg_isready -h postgres -U app; do sleep 2; done;
+              PGPASSWORD=$POSTGRES_PASSWORD psql -h postgres -U app -d app -v items=100000 -f /sql/10_service_schema.sql
+          volumeMounts: [{name: sql, mountPath: /sql}]
+      volumes: [{name: sql, configMap: {name: schema-sql}}]
+---
+# Retention from SIS #3 (gain 2): create upcoming day-partitions, DROP expired ones (metadata-only).
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: partition-maintenance, namespace: sis4}
+spec:
+  schedule: "5 0 * * *"          # 00:05 UTC daily
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          enableServiceLinks: false
+          containers:
+            - name: psql
+              image: postgres:16
+              envFrom: [{secretRef: {name: db-secret}}]
+              command: ["sh", "-c", "PGPASSWORD=$POSTGRES_PASSWORD psql -h postgres -U app -d app -c 'SELECT svc.maintain_partitions()'"]

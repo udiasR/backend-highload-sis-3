@@ -1,0 +1,78 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: api, namespace: sis4}
+spec:
+  replicas: 2
+  strategy: {rollingUpdate: {maxUnavailable: 0, maxSurge: 1}}
+  selector: {matchLabels: {app: api}}
+  template:
+    metadata: {labels: {app: api}}
+    spec:
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: api
+          image: counter-service:latest
+          imagePullPolicy: IfNotPresent     # image is loaded into minikube/kind, not pulled
+          ports: [{containerPort: 8000}]
+          envFrom: [{configMapRef: {name: app-config}}, {secretRef: {name: db-secret}}]
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}    # HPA utilisation is measured against the REQUEST
+            limits: {cpu: 500m, memory: 256Mi}
+          readinessProbe: {httpGet: {path: /readyz, port: 8000}, periodSeconds: 5, failureThreshold: 2}
+          livenessProbe: {httpGet: {path: /healthz, port: 8000}, initialDelaySeconds: 10, periodSeconds: 10}
+          lifecycle: {preStop: {exec: {command: ["sleep", "5"]}}}   # let the endpoint drain before SIGTERM
+---
+apiVersion: v1
+kind: Service
+metadata: {name: api, namespace: sis4}
+spec: {selector: {app: api}, ports: [{port: 80, targetPort: 8000}]}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: {name: api, namespace: sis4}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: api}
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource: {name: cpu, target: {type: Utilization, averageUtilization: 60}}
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies: [{type: Pods, value: 2, periodSeconds: 30}]
+    scaleDown:
+      stabilizationWindowSeconds: 120
+      policies: [{type: Pods, value: 1, periodSeconds: 60}]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: api, namespace: sis4}
+spec: {minAvailable: 1, selector: {matchLabels: {app: api}}}
+---
+# The aggregator. replicas <= topic partitions (6). Each partition (hence each item) has exactly one owner,
+# so two workers never fight over the same hot counter row.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: worker, namespace: sis4}
+spec:
+  replicas: 3
+  selector: {matchLabels: {app: worker}}
+  template:
+    metadata:
+      labels: {app: worker}
+      annotations: {prometheus.io/scrape: "true", prometheus.io/port: "9100"}
+    spec:
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 20
+      containers:
+        - name: worker
+          image: counter-service:latest
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "worker.worker"]
+          ports: [{containerPort: 9100}]
+          envFrom: [{configMapRef: {name: app-config}}, {secretRef: {name: db-secret}}]
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 256Mi}
