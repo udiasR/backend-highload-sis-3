@@ -202,3 +202,91 @@ Everything is in the delivered bundle, sis3\_tuning\_bundle.zip. It needs Postgr
 | conf/ | The postgresql.conf and pgbouncer.ini used |
 
 Run order: setup\_pg.sh; the three SQL load files; run\_phase\_a.sh (its two PgBouncer runs need the auth\_file fix, then run\_pool\_retry.sh); run\_phase\_b.sh; run\_extra.sh; analyze.py.
+
+
+
+# SIS 4 - Scale-out and resilience for the Like and View Counter
+
+The SIS 3 database is now behind a stateless Counter Service that scales horizontally on Kubernetes. Reads are served from a Redis cache with a 1 s freshness bound, writes go through Kafka and are applied in batches by an aggregator, and every dependency can fail without taking the service down. Measured result: ___ rps at p95 ___ ms with ___ pods (baseline: ___ rps at p95 ___ ms on one pod).
+
+## System design
+
+```
+client -> api pods (2-10, HPA) -- GET counts --> Redis (cache, 1 s) -- miss --> PgBouncer (pool 16) --> PostgreSQL (SIS 3 step-2 schema)
+               |                                                                                              ^
+               +-- PUT/DELETE like, POST view --> Kafka (key = item_id, 6 partitions) --> aggregator pods (3) --+
+                                                                                          one batched SQL statement
+```
+
+The API is stateless, so scaling out means adding pods. The database schema is the tuned design from SIS 3 (composite keys, pre-aggregated counters, 16 hash partitions for likes, daily partitions for view de-duplication), reached through PgBouncer in transaction mode with a pool of 16, the setting that cut the 200-client p99 from 823 ms to 27 ms.
+
+## What was added
+
+| Requirement | Implementation | Why |
+| --- | --- | --- |
+| Caching | Redis cache-aside on `GET counts`. A value is fresh for 1.0 s plus up to 0.3 s jitter. One DB read per hot item per pod at a time. | Reads are 70% of traffic. The 1 s bound keeps the counter accurate within 2 s. |
+| Asynchronous processing | Likes, unlikes and views return `202` once Kafka acknowledges. Events are keyed by `item_id`. The aggregator collapses a batch (200 ms window, up to 2,000 events) into one SQL statement with one counter UPDATE per item. | SIS 3 showed that hot counter rows and WAL writes limit throughput. Batching cuts commits and row-lock queues. |
+| Resilience | Timeouts, retry with jittered backoff on reads, circuit breakers for Postgres and Kafka, `503` with `Retry-After` instead of hanging, stale values served when Postgres is down, idempotent consumer, dead-letter topic for events that keep failing. | Each failure has a defined behaviour, tested by fault injection. |
+| Kubernetes | Deployments with probes and resource requests/limits, HPA on CPU 60% (2-10 pods), PodDisruptionBudget, graceful drain, PgBouncer, a CronJob that drops expired view partitions. | Autoscaling reacts to load, and rollouts and node drains do not cause downtime. |
+| Load test | k6 open-model test with the SIS 3 mix (70% GET, 3% like, 1% unlike, 26% view) and skewed item popularity. A probe measures how long a write takes to become visible. | Same workload as SIS 3, so results are comparable. |
+
+Correctness choices: likes are state-based (liking twice changes nothing), views de-duplicate on (item, user, day) with the day fixed when the event is created, and the consumer commits offsets only after the batch commits. A redelivered batch therefore changes nothing. Events for one item share a partition, so one worker owns each hot row.
+
+## Setup and method
+
+- Cluster: ___ (minikube or kind, ___ vCPU, ___ GB). Load generator: ___ (same machine or separate).
+- Data: ___ items, counters starting at zero. Load: k6 `ramping-arrival-rate`, peak ___ rps, 6 minutes (1 min warm-up, 2 min ramp, 3 min plateau).
+- One change per experiment. Each run records k6 latency percentiles, cache hit ratio, pod CPU, HPA replica count, consumer lag, PgBouncer and Postgres wait events, and the result of `sql/verify_counters.sql`.
+
+## Before and after
+
+| Step | Peak rps | p95 read (ms) | p95 write (ms) | Errors | API pods |
+| --- | --- | --- | --- | --- | --- |
+| E0 Baseline: one pod, no cache, synchronous writes | ___ | ___ | ___ | ___ | 1 |
+| E1 + Redis cache (hit ratio ___%) | ___ | ___ | ___ | ___ | 1 |
+| E2 + Kafka and aggregator | ___ | ___ | ___ | ___ | 1 |
+| E3 + HPA | ___ | ___ | ___ | ___ | ___ |
+| E3b E3 without PgBouncer | ___ | ___ | ___ | ___ | ___ |
+
+## Bottleneck analysis
+
+Where the limit moved at each step (fill from the measurements; the full method and hypotheses are in `docs/sis4-bottleneck-analysis.md`):
+
+1. Baseline: ___ (expected: Postgres connections and hot-row locks, as in SIS 3).
+2. After the cache: ___ (expected: API CPU of a single event loop).
+3. After Kafka: ___ events per batch against ___ distinct items per batch, so ___ times fewer counter updates; WAL-write share of waits changed from ___ to ___.
+4. After the HPA: throughput grew ___ times with ___ pods until ___ saturated.
+
+## Resilience results
+
+| Fault (60 s) | What clients saw | Recovery | Data check |
+| --- | --- | --- | --- |
+| Redis down | ___ | ___ | n/a |
+| Kafka down | ___ | ___ | n/a |
+| Aggregator down | ___ | lag drained in ___ s | `verify_counters.sql` = ___ |
+| Postgres down | ___ | ___ | n/a |
+
+## Freshness and correctness
+
+- Write to visible, under load (50 trials): p50 ___ ms, p95 ___ ms, max ___ ms against the 2,000 ms requirement. Design budget is about 1,550 ms.
+- Counter against row checks after all runs: ___ mismatches.
+
+## Limits and next steps
+
+- Likes are eventually consistent, so a user's own like can take up to about 1.5 s to show. Read-your-writes would need the user's like state from Redis or the primary.
+- Postgres, Redis and Kafka are single replicas without persistence in this lab. Production needs replication.
+- Capacity against the SIS 1 target (50k reads/s, 20k writes/s) is an extrapolation from a single machine, not a measurement.
+- Next: autoscale the aggregator on consumer lag, test with a separate load generator, add a read replica on its own hardware.
+
+## Reproduce
+
+| File | Purpose |
+| --- | --- |
+| `service/app/` | API: cache, resilience, Kafka producer |
+| `service/worker/worker.py` | Aggregator: batching, idempotent apply, dead-letter queue |
+| `sql/10_service_schema.sql`, `sql/verify_counters.sql` | Schema from SIS 3 step 2 with partition maintenance, and the correctness checks |
+| `k8s/` | Namespace and config, Postgres, PgBouncer, Redis, Kafka, schema Job and retention CronJob, API with HPA, aggregator |
+| `deploy/pgbouncer.ini`, `deploy/userlist.txt` | PgBouncer configuration |
+| `loadtest/k6.js`, `loadtest/freshness_probe.py` | Load test and write-to-visible probe |
+| `docker-compose.yml` | Whole stack on one machine |
+| `SIS4.md` | Step-by-step commands for deployment, load test and fault injection |
